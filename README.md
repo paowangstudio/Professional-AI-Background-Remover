@@ -1,5 +1,7 @@
 # 炮王专业抠图
 
+<img src="assets/brand-avatar-small.png" alt="炮王工作室" width="72" align="right">
+
 面向电商产品图的 Windows 本地 AI 批量抠图工具。默认生成透明 PNG，并在模型输出后进行边缘颜色净化、蒙版内缩和轻柔化，减少白底商品图放到深色背景时出现的白边。
 
 ## 主要功能
@@ -81,3 +83,12 @@ C:\Users\你的用户名\.rembg\models\
 - [tkinterdnd2](https://github.com/pmgagne/tkinterdnd2) — MIT
 
 本仓库不重新分发 BiRefNet 模型权重。
+
+---
+
+## 支持作者
+
+如果这个工具帮你省下了抠图时间，可以[查看微信赞赏码](SUPPORT.md)自愿支持维护、模型适配和文档更新。赞赏不等同于购买软件、订阅服务或获得额外功能。
+
+<a href="SUPPORT.md"><img src="docs/images/wechat-support.jpg" alt="微信赞赏码" width="260"></a>
+
