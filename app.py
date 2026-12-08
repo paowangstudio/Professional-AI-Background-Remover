@@ -22,7 +22,7 @@ except Exception:
 
 
 APP = "炮王专业抠图"
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.2"
 EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 FONT = "Microsoft YaHei UI"
 
@@ -406,7 +406,7 @@ class App:
             fg_color=BRAND, hover_color=BRAND_HOVER, command=self.start)
         self.ai_tool_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
         self.wand_tool_btn = ctk.CTkButton(
-            tools, text="魔法棒精修", image=self._icon("wand", "white", 15),
+            tools, text="局部精修", image=self._icon("wand", "white", 15),
             compound="left", height=30, state="disabled",
             fg_color="#7C3AED", hover_color="#6D28D9", command=self.open_magic_wand)
         self.wand_tool_btn.pack(side="left", fill="x", expand=True, padx=(4, 0))
@@ -899,11 +899,17 @@ class App:
             self.before_preview.configure(image=None, text=f"无法预览\n{exc}")
 
     def open_magic_wand(self):
-        path = self.current_source_path or (self.files[0] if self.files else None)
+        # After automatic cutout, refine the transparent result instead of
+        # starting again from the opaque source image.  Before processing,
+        # fall back to the selected source so the editor remains usable.
+        path = (self.last_result_path
+                if self.last_result_path and Path(self.last_result_path).exists()
+                else self.current_source_path or (self.files[0] if self.files else None))
         if not path or not Path(path).exists():
             self.status.set("请先拖入图片，再打开魔法棒精修")
             return
         MagicWandEditor(self.root, path, self._magic_wand_saved)
+        self.status.set("局部精修已打开 · 去手臂/杂物请选画笔；被遮住的产品细节需人工补图")
 
     def _magic_wand_saved(self, result_path, output_dir):
         self.last_result_path = str(result_path)

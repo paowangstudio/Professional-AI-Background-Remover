@@ -24,7 +24,9 @@ class MagicWandEditor:
         self.selection = Image.new("L", self.original.size, 0)  # white = remove
         self.history = []
         self.mode = ctk.StringVar(value="移除区域")
+        self.tool = ctk.StringVar(value="魔法棒")
         self.tolerance = ctk.IntVar(value=28)
+        self.brush_size = ctk.IntVar(value=48)
         self.overlay = ctk.BooleanVar(value=True)
 
         self.top = ctk.CTkToplevel(master)
@@ -38,6 +40,10 @@ class MagicWandEditor:
         self.toolbar.pack(fill="x")
         ctk.CTkLabel(self.toolbar, text="魔法棒精修", text_color=INK,
                      font=(FONT, 18, "bold")).pack(side="left", padx=(20, 12), pady=14)
+        ctk.CTkSegmentedButton(self.toolbar, values=["魔法棒", "画笔"],
+                               variable=self.tool, width=150,
+                               selected_color="#7C3AED",
+                               command=lambda _v: self._update_help()).pack(side="left", padx=8)
         ctk.CTkSegmentedButton(self.toolbar, values=["移除区域", "恢复区域"],
                                variable=self.mode, width=190,
                                selected_color=BRAND).pack(side="left", padx=8)
@@ -50,6 +56,17 @@ class MagicWandEditor:
         self.tol_label = ctk.CTkLabel(self.toolbar, text=str(self.tolerance.get()), width=34,
                                       text_color=BRAND, font=(FONT, 11, "bold"))
         self.tol_label.pack(side="left")
+        ctk.CTkLabel(self.toolbar, text="画笔", text_color=SUB,
+                     font=(FONT, 11)).pack(side="left", padx=(12, 3))
+        self.brush_slider = ctk.CTkSlider(
+            self.toolbar, from_=8, to=180, number_of_steps=172,
+            variable=self.brush_size, width=105,
+            command=lambda v: self.brush_label.configure(text=str(int(v))))
+        self.brush_slider.pack(side="left")
+        self.brush_label = ctk.CTkLabel(self.toolbar, text=str(self.brush_size.get()),
+                                       width=30, text_color="#7C3AED",
+                                       font=(FONT, 11, "bold"))
+        self.brush_label.pack(side="left")
         ctk.CTkCheckBox(self.toolbar, text="红色选区预览", variable=self.overlay,
                         command=self.redraw, font=(FONT, 11)).pack(side="left", padx=12)
 
@@ -57,11 +74,12 @@ class MagicWandEditor:
                                     cursor="crosshair")
         self.canvas.pack(fill="both", expand=True, padx=18, pady=(16, 8))
         self.canvas.bind("<Button-1>", self.click)
+        self.canvas.bind("<B1-Motion>", self.drag)
         self.canvas.bind("<Configure>", lambda _e: self.redraw())
 
         foot = ctk.CTkFrame(self.top, fg_color="white", corner_radius=0)
         foot.pack(fill="x")
-        self.status = ctk.StringVar(value="点击背景或要删除的颜色区域；容差越大，选中的相近颜色越多")
+        self.status = ctk.StringVar(value="魔法棒：点击连通颜色；去手臂或杂物时切换画笔并拖动涂抹")
         ctk.CTkLabel(foot, textvariable=self.status, text_color=SUB,
                      font=(FONT, 11)).pack(side="left", padx=20, pady=13)
         ctk.CTkButton(foot, text="撤销", width=76, fg_color="#E2E8F0",
@@ -99,6 +117,12 @@ class MagicWandEditor:
         self.canvas.create_rectangle(ox, oy, ox + w, oy + h, outline="#94A3B8")
 
     def click(self, event):
+        if self.tool.get() == "画笔":
+            self.history.append(self.selection.copy())
+            if len(self.history) > 15:
+                self.history.pop(0)
+            self._paint(event)
+            return
         scale, w, h, ox, oy = self._display_geometry()
         if not (ox <= event.x < ox + w and oy <= event.y < oy + h):
             return
@@ -130,6 +154,29 @@ class MagicWandEditor:
         self.status.set(f"已选择坐标 {x}, {y} · 容差 {self.tolerance.get()} · 可继续点击追加区域")
         self.redraw()
 
+    def drag(self, event):
+        if self.tool.get() == "画笔":
+            self._paint(event)
+
+    def _paint(self, event):
+        scale, w, h, ox, oy = self._display_geometry()
+        if not (ox <= event.x < ox + w and oy <= event.y < oy + h):
+            return
+        x = min(self.original.width - 1, max(0, int((event.x - ox) / scale)))
+        y = min(self.original.height - 1, max(0, int((event.y - oy) / scale)))
+        radius = max(2, int(self.brush_size.get() / max(scale, 0.01) / 2))
+        draw = ImageDraw.Draw(self.selection)
+        fill = 255 if self.mode.get() == "移除区域" else 0
+        draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+        self.status.set(f"画笔{self.mode.get()} · 大小 {self.brush_size.get()} · 拖动可连续涂抹")
+        self.redraw()
+
+    def _update_help(self):
+        if self.tool.get() == "画笔":
+            self.status.set("画笔适合去手臂、手指和残留杂物；拖动涂抹，误删可切换恢复区域")
+        else:
+            self.status.set("魔法棒适合删除颜色相近且连通的背景；容差越大，选区越广")
+
     def undo(self):
         if self.history:
             self.selection = self.history.pop()
@@ -159,4 +206,3 @@ class MagicWandEditor:
         if self.on_saved:
             self.on_saved(png_path, out_dir)
         messagebox.showinfo("魔法棒精修", f"已导出透明 PNG 和黑白蒙版：\n{out_dir}", parent=self.top)
-
